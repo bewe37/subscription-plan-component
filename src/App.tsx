@@ -1,5 +1,6 @@
 import { useState, useRef } from "react"
 import { motion, LayoutGroup } from "framer-motion"
+import { useDialKit } from "dialkit"
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ const PLANS: Plan[] = [
   },
   {
     id: "pro", name: "Pro",
-    monthly: 12, annual: 9,
+    monthly: 18, annual: 16,
     badge: "Popular", current: false,
     features: [
       "Unlimited projects",
@@ -48,7 +49,7 @@ const PLANS: Plan[] = [
   },
   {
     id: "team", name: "Team",
-    monthly: 29, annual: 23,
+    monthly: 29, annual: 27,
     badge: null, current: false,
     features: [
       "Unlimited Projects",
@@ -97,6 +98,65 @@ function cardLastFour(card: string): string {
 
 function yearlySavings(plan: Plan) {
   return plan.monthly > 0 ? (plan.monthly - plan.annual) * 12 : 0
+}
+
+// ─── Animated price ────────────────────────────────────────────────────────────
+
+function usePriceDials() {
+  return useDialKit("Price Animation", {
+    duration: [0.45, 0.1, 1.0],
+  })
+}
+
+function AnimatedDigit({ digit }: { digit: string }) {
+  const params = usePriceDials()
+  const h = 30
+  const d = parseInt(digit)
+
+  return (
+    <span style={{ display: "inline-block", overflow: "hidden", height: h, verticalAlign: "top" }}>
+      <motion.span
+        animate={{ y: -d * h }}
+        transition={{ duration: params.duration, ease: [0.25, 0.46, 0.45, 0.94] }}
+        style={{ display: "block" }}
+      >
+        {Array.from({ length: 10 }, (_, n) => (
+          <span key={n} style={{ display: "block", height: h, lineHeight: `${h}px` }}>{n}</span>
+        ))}
+      </motion.span>
+    </span>
+  )
+}
+
+function PriceDisplay({ price }: { price: number }) {
+  const str    = String(price)
+  const stable = str.slice(0, -1)
+  const last   = str.slice(-1)
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+      <span style={{
+        color: "#F1F1F1",
+        fontFamily: '"Inter", system-ui, sans-serif',
+        fontSize: 24,
+        fontWeight: 500,
+        lineHeight: "30px",
+        display: "flex",
+        alignItems: "flex-start",
+      }}>
+        ${stable}<AnimatedDigit digit={last} />
+      </span>
+      <span style={{
+        color: "#A3A3A3",
+        fontFamily: '"Inter", system-ui, sans-serif',
+        fontSize: 12,
+        fontWeight: 500,
+        lineHeight: "30px",
+      }}>
+        /month
+      </span>
+    </div>
+  )
 }
 
 // ─── Icons ─────────────────────────────────────────────────────────────────────
@@ -172,6 +232,20 @@ function BrandMark({ brand }: { brand: Brand }) {
 
 // ─── Tab Button ───────────────────────────────────────────────────────────────
 
+function useTabDials() {
+  return useDialKit("Tab Animation", {
+    tapScale: [0.99, 0.88, 1.0],
+    pill: {
+      stiffness: [400, 100, 800],
+      damping:   [35,  10,  80],
+    },
+    tap: {
+      stiffness: [400, 100, 800],
+      damping:   [30,  10,  80],
+    },
+  })
+}
+
 function TabButton({ isActive, onClick, paddingRight, label, badge }: {
   isActive: boolean
   onClick: () => void
@@ -179,6 +253,7 @@ function TabButton({ isActive, onClick, paddingRight, label, badge }: {
   label: string
   badge?: React.ReactNode
 }) {
+  const params = useTabDials()
   const [hovered, setHovered] = useState(false)
   const textColor = isActive ? "#F1F1F1" : hovered ? "#D0D0D0" : "#8D8D8D"
 
@@ -187,8 +262,8 @@ function TabButton({ isActive, onClick, paddingRight, label, badge }: {
       onClick={onClick}
       onHoverStart={() => setHovered(true)}
       onHoverEnd={() => setHovered(false)}
-      whileTap={{ scale: 0.95 }}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+      whileTap={{ scale: params.tapScale }}
+      transition={{ type: "spring", stiffness: params.tap.stiffness, damping: params.tap.damping }}
       style={{
         position: "relative",
         display: "flex",
@@ -209,7 +284,7 @@ function TabButton({ isActive, onClick, paddingRight, label, badge }: {
       {isActive && (
         <motion.div
           layoutId="billing-pill"
-          transition={{ type: "spring", stiffness: 400, damping: 35 }}
+          transition={{ type: "spring", stiffness: params.pill.stiffness, damping: params.pill.damping }}
           style={{
             position: "absolute",
             inset: 0,
@@ -263,7 +338,7 @@ function PlansPanel({ setSelected, billing, setBilling, onContinue }: {
           fontWeight: 500,
           lineHeight: "24px",
         }}>
-          Choose a plan
+          Pricing
         </div>
 
         {/* Billing toggle */}
@@ -381,25 +456,8 @@ function PlansPanel({ setSelected, billing, setBilling, onContinue }: {
                         Free
                       </div>
                     ) : (
-                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <span style={{
-                          color: "#F1F1F1",
-                          fontFamily: '"Inter", system-ui, sans-serif',
-                          fontSize: 24,
-                          fontWeight: 500,
-                          lineHeight: "30px",
-                        }}>
-                          ${price}
-                        </span>
-                        <span style={{
-                          color: "#A3A3A3",
-                          fontFamily: '"Inter", system-ui, sans-serif',
-                          fontSize: 12,
-                          fontWeight: 500,
-                          lineHeight: "30px",
-                        }}>
-                          /month
-                        </span>
+                      <div>
+                        <PriceDisplay price={price} />
                       </div>
                     )}
                   </div>
@@ -451,6 +509,7 @@ function PlansPanel({ setSelected, billing, setBilling, onContinue }: {
                   <motion.button
                     onClick={e => { e.stopPropagation(); setSelected("pro"); onContinue() }}
                     whileHover={{ filter: "brightness(1.12)" }}
+                    whileTap={{ scale: 0.98 }}
                     transition={{ duration: 0.15 }}
                     style={{
                       display: "flex",
@@ -484,6 +543,7 @@ function PlansPanel({ setSelected, billing, setBilling, onContinue }: {
                   <motion.button
                     onClick={e => { e.stopPropagation(); setSelected("team"); onContinue() }}
                     whileHover={{ filter: "brightness(0.92)" }}
+                    whileTap={{ scale: 0.98 }}
                     transition={{ duration: 0.15 }}
                     style={{
                       display: "flex",
